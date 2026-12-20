@@ -2,7 +2,6 @@ name: Infra
 on:
   push:
     branches: [main]
-    paths: ["terraform/**", ".github/workflows/infra.yml"]
   workflow_dispatch:
 concurrency:
   group: foodie-terraform
