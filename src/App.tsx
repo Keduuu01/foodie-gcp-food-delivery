@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Apple, ArrowRight, Bike, Check, ChevronDown, Clock3, Heart, Leaf, MapPin, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sparkles, Star, Trash2, X } from 'lucide-react'
+import { ArrowRight, Bike, Check, ChevronDown, Clock3, Heart, Leaf, MapPin, Minus, Plus, Search, ShoppingBag, SlidersHorizontal, Sparkles, Star, X } from 'lucide-react'
 import { categories, foods, type Food } from './data/menu'
 
 type Cart = Record<number, number>
