@@ -1,62 +1,59 @@
-# Foodie — Food Delivery Platform
+# Foodie — GCP food delivery platform
 
-A new, independent food-ordering application inspired by the supplied mobile UI reference. This repository is separate from `serverless-ecommerce-gcp-sandbox`; that project is not modified.
+Foodie is a separate food-delivery application. The existing MindForge Books / e-commerce repository is not modified.
 
-## Product scope
+## Architecture
 
-- Mobile-first customer experience with Foodie branding
-- Restaurant discovery, category filters and food search
-- Menu cards, favourites, cart and checkout foundation
-- Authentication UI foundation (email/password and OTP-ready flow)
-- GCP-oriented architecture planned for a later implementation phase
+This follows the same serverless GCP pattern as the existing e-commerce project:
 
-## Current implementation
-
-The first milestone is a responsive frontend prototype built with React, TypeScript and Vite. It uses local sample data and browser state only. No real orders, payments, OTP delivery, or cloud resources are created by this frontend yet.
-
-## Run locally
-
-Requirements: Node.js 20+
-
-```bash
-npm install
-npm run dev
-```
-
-Open the local URL printed by Vite.
-
-## Quality checks
-
-```bash
-npm run typecheck
-npm run build
-```
+- Cloud Run: one Python Flask service serves the React customer app and JSON APIs.
+- Firestore: restaurants, menu items, carts and orders.
+- Identity Platform: Firebase-compatible ID tokens for protected customer APIs.
+- Pub/Sub: asynchronous checkout and order processing.
+- SMTP: order confirmation email from the Pub/Sub consumer.
+- Private Cloud Storage bucket: frontend files mounted read-only into Cloud Run.
+- Artifact Registry: container images.
+- Optional API Gateway: public API endpoint.
+- Cloud Monitoring: Cloud Run error alerts and dashboard.
+- Terraform + GitHub Actions: infrastructure and application deployment.
 
 ## Repository layout
 
-```text
-src/
-  components/       Reusable UI components
-  data/             Local demo catalogue
-  App.tsx           Customer app composition and interactions
-  main.tsx          React entry point
-  styles.css        Responsive design system
-docs/
-  ARCHITECTURE.md   Target GCP architecture and delivery phases
-.github/workflows/
-  ci.yml            Pull-request and push validation
-```
+- src/: React + TypeScript customer web UI
+- backend/: Flask API, token verification, Firestore, Pub/Sub and SMTP
+- data/: starter restaurants and menu catalogue
+- scripts/seed_firestore.py: starter-data loader
+- terraform/: GCP infrastructure
+- .github/workflows/: CI, Infra, Deploy and Destroy
 
-## Planned delivery phases
+## Current status
 
-1. Customer UI and local interactions
-2. Identity: email OTP, sessions and account recovery
-3. Restaurant, catalogue, cart and order APIs
-4. GCP deployment, managed database, object storage and secrets
-5. Terraform, CI/CD, observability and security hardening
+- Responsive Foodie customer UI: prototype with local browser state.
+- Flask API foundation: restaurant/menu discovery, protected cart, checkout event publishing and order history.
+- Firestore seed data: starter restaurants and menu items.
+- Terraform and GitHub Actions: committed; require GCP bootstrap credentials and an accessible GCP project before deployment.
+- Real customer sign-in UI, email OTP, payment gateway, live delivery tracking and restaurant admin portal are not complete.
 
-See [Architecture](docs/ARCHITECTURE.md) for the proposed cloud design.
+## Required GitHub Actions configuration
 
-## Security
+Before running Infra, configure these repository Actions secrets: GCP_PROJECT_ID, GCP_SA_KEY, ALARM_EMAIL, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM_EMAIL. Configure repository variables BOOTSTRAP_DONE=true and GCP_REGION=us-central1. GCP_SA_KEY must be a service-account JSON key authorized to provision the Terraform resources and deploy Cloud Run. Do not commit this key or any other credentials.
 
-Never commit credentials, service-account keys, API tokens, real customer data or production environment files. Use GitHub Actions secrets and Google Cloud Workload Identity Federation for CI/CD; avoid long-lived service-account keys.
+The one-time GCP prerequisites mirror the existing project: enable the required APIs, create a GCS Terraform state bucket named PROJECT_ID-tfstate, create an Artifact Registry Docker repository named foodie, and create a Firestore database named foodie. Then run Infra; Deploy follows a successful Infra run.
+
+## Workflows
+
+1. CI runs TypeScript typecheck and frontend build.
+2. Infra runs Terraform after bootstrap configuration is present.
+3. Deploy builds the frontend and backend container, uploads frontend files to the private bucket, deploys Cloud Run and seeds Firestore.
+4. Destroy requires the exact confirmation word destroy and removes Terraform-managed resources. Bootstrap resources remain.
+
+## Local frontend
+
+Requires Node.js 20+:
+
+    npm install
+    npm run dev
+
+## Important limitations
+
+Checkout currently publishes an order event and can send an email. It does not charge a payment method or dispatch a delivery partner. The customer UI is not yet connected to the APIs or Identity Platform. Complete authentication/OTP UI, payment integration, delivery workflows, security review and end-to-end tests before accepting real orders.
