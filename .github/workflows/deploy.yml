@@ -1,0 +1,60 @@
+name: Deploy
+on:
+  workflow_run:
+    workflows: [Infra]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: foodie-deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      SERVICE: foodie
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build frontend
+        run: |
+          npm install
+          npm run typecheck
+          npm run build
+      - name: Build and push Cloud Run image
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT_ID/foodie/app:$SHA"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f backend/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Upload frontend to private bucket
+        run: gcloud storage rsync --recursive --delete-unmatched-destination-objects dist "gs://$PROJECT_ID-foodie-frontend/"
+      - name: Deploy Cloud Run revision
+        run: gcloud run services update "$SERVICE" --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Seed Firestore
+        run: |
+          pip install --quiet google-cloud-firestore==2.19.0
+          python scripts/seed_firestore.py
+      - name: Summary
+        run: |
+          URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')"
+          echo "### Foodie deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Cloud Run URL (IAM protected): $URL" >> "$GITHUB_STEP_SUMMARY"
