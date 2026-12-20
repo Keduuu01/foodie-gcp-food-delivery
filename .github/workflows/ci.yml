@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   validate:
-    name: Typecheck and build
+    name: Validate frontend, backend and Terraform
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -20,9 +20,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: npm install
-      - name: Typecheck
+      - name: Typecheck frontend
         run: npm run typecheck
-      - name: Production build
+      - name: Build frontend
         run: npm run build
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile backend Python
+        run: python -m compileall -q backend scripts
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive terraform
+      - name: Validate Terraform configuration
+        run: |
+          terraform -chdir=terraform init -backend=false -input=false
+          terraform -chdir=terraform validate
