@@ -1,73 +1,38 @@
-# Foodie — Target Architecture
+# Foodie GCP architecture
 
-## Design principles
+Foodie mirrors the serverless deployment pattern in the existing MindForge Books project, adapted to food delivery and isolated in this repository.
 
-- Keep the customer web experience independent from the existing e-commerce repository.
-- Start with a small, testable service boundary; avoid premature microservices.
-- Keep secrets out of source control and use managed identity wherever possible.
-- Provision cloud infrastructure with Terraform and deploy through GitHub Actions.
+## Request and event flow
 
-## Proposed GCP architecture
+1. The browser loads the React single-page app from a private Cloud Storage bucket mounted read-only in Cloud Run at /srv/static.
+2. A single Flask Cloud Run service serves the UI and JSON APIs.
+3. Public discovery APIs read restaurants and menu items from Firestore.
+4. Cart and order-history APIs verify Firebase Identity Platform ID tokens.
+5. Checkout reloads names, availability and prices from Firestore; browser-supplied totals are not trusted.
+6. Checkout publishes an event to Pub/Sub. The subscriber writes the order idempotently to Firestore and sends an SMTP confirmation email.
 
-```text
-Customer browser
-      |
- HTTPS / Cloud Load Balancing
-      |
- Cloud Run (web frontend / API)
-      |
-      +---- Cloud SQL (PostgreSQL)
-      +---- Cloud Storage (food and restaurant media)
-      +---- Secret Manager (runtime secrets)
-      +---- Cloud Tasks / Pub/Sub (asynchronous order events)
-      +---- Cloud Logging & Monitoring
+## Resources
 
-GitHub Actions
-      |
- Workload Identity Federation
-      |
- Artifact Registry -> Cloud Run
-Terraform -> GCP infrastructure
-```
+- Cloud Run service: foodie
+- Firestore database: foodie; collections restaurants, menu_items, carts and orders
+- Pub/Sub topic/subscription: foodie-checkout and foodie-orders
+- Private frontend bucket: PROJECT_ID-foodie-frontend
+- Artifact Registry repository: foodie
+- Identity Platform email/password provider and restricted web API key
+- Cloud Monitoring email alert channel and dashboard
+- Optional API Gateway
 
-This is a target design, not a deployed environment. Final service selection, region, sizing and estimated costs must be reviewed before provisioning.
+## CI/CD
 
-## Initial domain boundaries
+- ci.yml: frontend TypeScript typecheck and production build
+- infra.yml: Terraform apply
+- deploy.yml: build/push container, upload frontend assets, update Cloud Run and seed Firestore
+- destroy.yml: explicitly confirmed Terraform destroy; bootstrap resources remain
 
-- Identity: registration, email OTP verification, sessions and profile
-- Discovery: restaurants, categories, menus and search
-- Cart: item quantities, pricing validation and delivery address
-- Orders: order lifecycle, status history and notifications
-- Operations: restaurant availability and menu management
+## Production gaps
 
-## Data model (initial)
-
-- users
-- restaurants
-- restaurant_hours
-- menu_categories
-- menu_items
-- delivery_addresses
-- carts / cart_items
-- orders / order_items
-- order_status_events
-
-Money should be stored as integer minor units (paise) with an explicit currency. The server must calculate prices and totals; never trust totals supplied by the browser.
-
-## Security requirements
-
-- Email OTPs must be short-lived, single-use, rate-limited and stored as hashes.
-- Enforce authorization on every user-owned resource.
-- Validate prices, item availability, delivery zones and order state server-side.
-- Store secrets in Secret Manager; CI should authenticate with Workload Identity Federation.
-- Add audit logs for administrative actions and sensitive order state changes.
-- Do not store payment-card data; use a compliant payment provider if payments are added.
-
-## Delivery roadmap
-
-1. Responsive customer frontend prototype (current repository milestone).
-2. API contract and database migrations.
-3. Identity and email OTP.
-4. Restaurant/menu and cart/order APIs.
-5. GCP infrastructure and deployment automation.
-6. Monitoring, security review, tests and production readiness.
+- Customer-facing sign-in and email OTP flow are not connected to the UI yet.
+- No payment gateway is integrated; checkout only accepts an order request.
+- SMTP credentials are currently passed through Terraform to Cloud Run. Move runtime secrets to Secret Manager before production.
+- Cloud Run service IAM and Pub/Sub subscriber permissions must be validated in the target project; training sandboxes may restrict IAM changes.
+- Add address validation, restaurant hours, order state transitions, rate limits, audit logging, dead-letter handling and end-to-end tests.
