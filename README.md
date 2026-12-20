@@ -1,59 +1,173 @@
-# Foodie — GCP food delivery platform
+# Foodie: serverless food delivery on GCP
 
-Foodie is a separate food-delivery application. The existing MindForge Books / e-commerce repository is not modified.
+Foodie is a food-delivery application built with React, Flask and Google Cloud. It is maintained in a separate repository; the existing MindForge Books / e-commerce repository is not changed.
 
 ## Architecture
 
-This follows the same serverless GCP pattern as the existing e-commerce project:
+```mermaid
+flowchart LR
+  U[Customer] --> GW[API Gateway optional] --> R[Cloud Run: foodie]
+  U -. sign in .-> IDP[Identity Platform]
+  R --> FS[(Firestore: restaurants, menu, carts, orders)]
+  R --> PS[Pub/Sub checkout] --> R
+  R --> SMTP[SMTP order email]
+  GCS[(Private frontend bucket)] --> R
+  R --> MON[Cloud Monitoring] --> ADMIN[Alert email]
+  AR[(Artifact Registry)] --> R
+  TF[Terraform + GitHub Actions] --> R
+```
 
-- Cloud Run: one Python Flask service serves the React customer app and JSON APIs.
-- Firestore: restaurants, menu items, carts and orders.
-- Identity Platform: Firebase-compatible ID tokens for protected customer APIs.
-- Pub/Sub: asynchronous checkout and order processing.
-- SMTP: order confirmation email from the Pub/Sub consumer.
-- Private Cloud Storage bucket: frontend files mounted read-only into Cloud Run.
-- Artifact Registry: container images.
-- Optional API Gateway: public API endpoint.
-- Cloud Monitoring: Cloud Run error alerts and dashboard.
-- Terraform + GitHub Actions: infrastructure and application deployment.
+## How it works
+
+| Step | Where it runs | What it does |
+|---|---|---|
+| 1. Bootstrap | **VS Code terminal** (`scripts/bootstrap.sh`) | One-time GCP setup, state bucket, Artifact Registry, Firestore and GitHub Actions configuration |
+| 2. Infra | **GitHub Actions** (`infra.yml`) | Terraform creates Cloud Run, private frontend bucket, Identity Platform, Pub/Sub, API Gateway (optional) and Monitoring |
+| 3. Deploy | **GitHub Actions** (`deploy.yml`) | Builds the app, pushes the container, uploads frontend assets and seeds Firestore |
+
+Complete these steps in order. Infra checks that bootstrap has been completed. Deploy starts only after Infra succeeds.
+
+---
+
+## Before you start (one time on your computer)
+
+1. Open this repository in VS Code. On Windows, use a **WSL Ubuntu** terminal to avoid shell line-ending issues.
+2. Install `git`, [GitHub CLI `gh`](https://cli.github.com/) and [Google Cloud CLI `gcloud`](https://cloud.google.com/sdk/docs/install).
+3. Authenticate:
+   ```bash
+   gh auth login
+   gcloud auth login
+   ```
+4. Make sure your Google Cloud project has billing enabled and that your account can enable APIs, create service accounts/keys, and grant IAM roles. Some Pluralsight training sandboxes restrict these operations.
+5. Have your GCP **project ID**, monitoring alert email, and SMTP sender email plus app password ready. For Gmail, use a Google App Password; do not use your normal account password.
+6. Open a terminal at the repository root.
+
+## Step 1: Bootstrap (VS Code terminal)
+
+Run:
+
+```bash
+bash scripts/bootstrap.sh
+```
+
+The script asks for:
+- GCP project ID
+- Alert recipient email
+- SMTP sender email
+- SMTP app password (hidden while typing)
+
+It then:
+1. Enables the required Google Cloud APIs.
+2. Creates the Terraform state bucket (`PROJECT_ID-tfstate`), Artifact Registry repository (`foodie`) and Firestore database (`foodie`) if missing.
+3. Creates a GitHub Actions deployer service account and grants project Editor where permitted; if IAM changes are blocked, it tries the default Compute Engine service account.
+4. Creates a service-account JSON key and stores it as the GitHub Actions secret `GCP_SA_KEY`.
+5. Configures GitHub Actions secrets and variables for this repository.
+6. Pushes the bootstrap commit to `main`, starting Infra.
+
+**Credential warning:** the bootstrap flow uses a long-lived service-account key because that is the credential pattern used in the previous repository's bootstrap workflow. Workload Identity Federation is preferable for production because it avoids storing a service-account key. Protect the GitHub repository and rotate/delete the key if it is exposed.
+
+If the script reports that IAM changes are restricted, the fallback service account must already have the permissions required by Terraform and deployment. A successful key creation alone does not prove that it has sufficient permissions.
+
+## Step 2: Infra (GitHub Actions)
+
+No manual command is required after Bootstrap.
+
+1. Open [Foodie Actions](https://github.com/Keduuu01/foodie-gcp-food-delivery/actions).
+2. Open the **Infra** run and wait for it to finish.
+3. Review the workflow summary for the Cloud Run service, frontend bucket and optional API Gateway URL.
+
+If Infra fails, open the failed step and resolve that error before deploying. You can rerun Infra from Actions after correcting the configuration.
+
+## Step 3: Deploy (GitHub Actions)
+
+After Infra succeeds, **Deploy** runs automatically. It:
+1. Installs frontend dependencies and builds the React application.
+2. Builds the backend container and pushes it to Artifact Registry.
+3. Uploads the built frontend to the private Cloud Storage bucket.
+4. Updates the Cloud Run service to the new container image.
+5. Seeds restaurants and menu items into Firestore.
+
+Check the Deploy workflow summary for the Cloud Run URL.
+
+## Open Foodie
+
+If API Gateway is enabled, use the public URL shown in the Infra workflow summary.
+
+Without API Gateway, Cloud Run is IAM-protected. From an authenticated terminal:
+
+```bash
+gcloud run services proxy foodie --region us-central1 --port 8080
+```
+
+Then open [http://localhost:8080](http://localhost:8080).
 
 ## Repository layout
 
-- src/: React + TypeScript customer web UI
-- backend/: Flask API, token verification, Firestore, Pub/Sub and SMTP
-- data/: starter restaurants and menu catalogue
-- scripts/seed_firestore.py: starter-data loader
-- terraform/: GCP infrastructure
-- .github/workflows/: CI, Infra, Deploy and Destroy
+| Path | Purpose |
+|---|---|
+| `src/` | React + TypeScript customer interface |
+| `backend/` | Flask API, token verification, Firestore, Pub/Sub and SMTP |
+| `data/` | Starter restaurant and menu records |
+| `scripts/` | Firestore seed and bootstrap scripts |
+| `terraform/` | GCP infrastructure as code |
+| `.github/workflows/` | CI, Infra, Deploy and Destroy workflows |
+| `docs/ARCHITECTURE.md` | Architecture notes and known production gaps |
 
-## Current status
+## Local frontend development
 
-- Responsive Foodie customer UI: prototype with local browser state.
-- Flask API foundation: restaurant/menu discovery, protected cart, checkout event publishing and order history.
-- Firestore seed data: starter restaurants and menu items.
-- Terraform and GitHub Actions: committed; require GCP bootstrap credentials and an accessible GCP project before deployment.
-- Real customer sign-in UI, email OTP, payment gateway, live delivery tracking and restaurant admin portal are not complete.
+Requires Node.js 20 or newer:
 
-## Required GitHub Actions configuration
+```bash
+npm install
+npm run dev
+```
 
-Before running Infra, configure these repository Actions secrets: GCP_PROJECT_ID, GCP_SA_KEY, ALARM_EMAIL, SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM_EMAIL. Configure repository variables BOOTSTRAP_DONE=true and GCP_REGION=us-central1. GCP_SA_KEY must be a service-account JSON key authorized to provision the Terraform resources and deploy Cloud Run. Do not commit this key or any other credentials.
+Run validation:
 
-The one-time GCP prerequisites mirror the existing project: enable the required APIs, create a GCS Terraform state bucket named PROJECT_ID-tfstate, create an Artifact Registry Docker repository named foodie, and create a Firestore database named foodie. Then run Infra; Deploy follows a successful Infra run.
+```bash
+npm run typecheck
+npm run build
+```
 
-## Workflows
+The local UI currently uses sample browser-side state. It is not yet an end-to-end connected customer application.
 
-1. CI runs TypeScript typecheck and frontend build.
-2. Infra runs Terraform after bootstrap configuration is present.
-3. Deploy builds the frontend and backend container, uploads frontend files to the private bucket, deploys Cloud Run and seeds Firestore.
-4. Destroy requires the exact confirmation word destroy and removes Terraform-managed resources. Bootstrap resources remain.
+## Current implementation status and limitations
 
-## Local frontend
+- Restaurant/menu seed data and public discovery API are present.
+- Protected cart and order-history API endpoints verify Identity Platform/Firebase ID tokens.
+- Checkout recalculates prices from Firestore and publishes an order event to Pub/Sub.
+- SMTP order confirmation is implemented in the backend.
+- The customer-facing sign-in/OTP flow and frontend-to-API authentication integration are not complete.
+- Payment processing, restaurant/admin portal, delivery partner dispatch, address management and live tracking are not implemented.
+- The Pub/Sub consumer currently runs as a background thread in the Cloud Run web process. This is not a reliable production worker pattern; move it to a dedicated worker or authenticated Pub/Sub push endpoint before production traffic.
+- Runtime SMTP credentials are currently passed as Cloud Run environment variables. Move them to Secret Manager before production.
+- Validate Cloud Run service-account permissions and API Gateway invocation permissions in the target GCP project. Training sandboxes may prevent required IAM bindings.
+- The current setup is a deployable development foundation, not a production-ready food ordering service.
 
-Requires Node.js 20+:
+## Change something later
 
-    npm install
-    npm run dev
+| You changed | What to do |
+|---|---|
+| Frontend, backend or seed data | Commit and push to `main`; CI validates changes. Run Infra, then Deploy, to release. |
+| Terraform | Commit and push to `main`, then run **Infra**. Deploy follows a successful Infra run. |
+| SMTP credentials | Update the matching GitHub Actions secrets under Settings → Secrets and variables → Actions, then rerun Infra and Deploy. |
+| GCP region | Update the `GCP_REGION` repository variable and ensure bootstrap resources exist in that region. |
 
-## Important limitations
+## Remove Foodie infrastructure
 
-Checkout currently publishes an order event and can send an email. It does not charge a payment method or dispatch a delivery partner. The customer UI is not yet connected to the APIs or Identity Platform. Complete authentication/OTP UI, payment integration, delivery workflows, security review and end-to-end tests before accepting real orders.
+Open Actions → **Destroy** → Run workflow. Enter exactly `destroy` when prompted. This removes Terraform-managed resources. The bootstrap state bucket, Artifact Registry repository, Firestore database and bootstrap service account are intentionally outside the Terraform stack and remain.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Install git/gh/gcloud first` | Install the missing CLI and reopen the terminal. |
+| `gh auth status` fails | Run `gh auth login`. |
+| Bootstrap cannot enable APIs | Check project billing and API enablement permissions. |
+| Bootstrap cannot create a service-account key | The sandbox may block key creation; this current key-based workflow cannot proceed without an approved alternative such as WIF. |
+| Infra says bootstrap is incomplete | Check `BOOTSTRAP_DONE`, `GCP_PROJECT_ID` and `GCP_SA_KEY` in repository Actions settings. |
+| Infra cannot find the state bucket | Rerun bootstrap with the correct project ID and region. |
+| Artifact Registry or Firestore database missing | Rerun bootstrap and verify the selected project. |
+| Deploy did not start | Infra must complete successfully on `main`; inspect the Infra run first. |
+| Cloud Run returns permission errors | Verify the deployer and Cloud Run runtime service-account IAM permissions. |
+| Windows shell reports `\\r` errors | Use WSL Ubuntu and LF line endings. |
