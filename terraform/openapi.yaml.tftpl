@@ -1,0 +1,37 @@
+swagger: "2.0"
+info:
+  title: foodie-api
+  version: "1.0"
+schemes: [https]
+x-google-backend:
+  address: ${url}
+  path_translation: APPEND_PATH_TO_ADDRESS
+  jwt_audience: ${url}
+paths:
+  /:
+    get:
+      operationId: home
+      responses: {"200": {description: OK}}
+  /api/restaurants:
+    get:
+      operationId: restaurants
+      responses: {"200": {description: OK}}
+  /api/menu:
+    get:
+      operationId: menu
+      responses: {"200": {description: OK}}
+  /api/cart:
+    get:
+      operationId: getCart
+      responses: {"200": {description: OK}}
+    put:
+      operationId: putCart
+      responses: {"200": {description: OK}}
+  /api/cart/checkout:
+    post:
+      operationId: checkout
+      responses: {"202": {description: Accepted}}
+  /api/orders:
+    get:
+      operationId: orders
+      responses: {"200": {description: OK}}
