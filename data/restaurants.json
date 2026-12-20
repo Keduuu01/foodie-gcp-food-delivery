@@ -1,0 +1,5 @@
+[
+ {"restaurant_id":"green-bowl","name":"Green Bowl Kitchen","cuisine":"Healthy · Bowls","rating":4.8,"delivery_minutes":25,"is_open":true},
+ {"restaurant_id":"burger-lab","name":"Burger Lab","cuisine":"Burgers · American","rating":4.7,"delivery_minutes":30,"is_open":true},
+ {"restaurant_id":"pizza-house","name":"The Pizza House","cuisine":"Pizza · Italian","rating":4.6,"delivery_minutes":35,"is_open":true}
+]
