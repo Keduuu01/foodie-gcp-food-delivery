@@ -40,7 +40,7 @@ def checkout():
     details, error = clean_details(request.get_json(silent=True) or {})
     if error: return jsonify(message=error), 400
     stored = (ref().get().to_dict() or {}).get("items", [])
-    lines, subtotal, restaurants = [], 0, set()
+    lines, subtotal, restaurant_ids = [], 0, set()
     for row in stored:
         doc = db.collection("menu_items").document(row["product_id"]).get()
         if not doc.exists: continue
@@ -50,11 +50,15 @@ def checkout():
         if restaurant.exists and not restaurant.to_dict().get("is_open", True):
             return jsonify(message=f"{restaurant.to_dict()['name']} is closed right now. Remove its items to continue."), 409
         qty = int(row["qty"])
+        if qty < 1 or qty > 20:
+            return jsonify(message="Cart quantities must be between 1 and 20"), 400
+        restaurant_ids.add(item.get("restaurant_id", ""))
         lines.append({"product_id": doc.id, "name": item["name"], "price_paise": int(item["price_paise"]),
                       "qty": qty, "image": item.get("image", "")})
         subtotal += int(item["price_paise"]) * qty
-        restaurants.add(item.get("restaurant_id", ""))
     if not lines: return jsonify(message="Your cart is empty or its items are no longer available"), 400
+    if len(restaurant_ids) > 1:
+        return jsonify(message="Please order from one restaurant at a time. Remove items from other restaurants to continue."), 409
     fee = delivery_fee(subtotal)
     order_id = "FD" + uuid.uuid4().hex[:8].upper()
     order = {"user_id": g.user_id, "email": g.email, "items": lines, "subtotal_paise": subtotal,
