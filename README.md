@@ -107,7 +107,7 @@ Then open [http://localhost:8080](http://localhost:8080).
 |---|---|
 | `src/` | React + TypeScript customer interface |
 | `backend/` | Flask API, token verification, Firestore, Pub/Sub and SMTP |
-| `data/` | Starter restaurant and menu records |
+| `data/` | Starter restaurants and menu (13 dishes, 4 kitchens) |
 | `scripts/` | Firestore seed and bootstrap scripts |
 | `terraform/` | GCP infrastructure as code |
 | `.github/workflows/` | CI, Infra, Deploy and Destroy workflows |
@@ -131,18 +131,21 @@ npm run build
 
 The local UI currently uses sample browser-side state. It is not yet an end-to-end connected customer application.
 
-## Current implementation status and limitations
+## What works today
 
-- Restaurant/menu seed data and public discovery API are present.
-- Protected cart and order-history API endpoints verify Identity Platform/Firebase ID tokens.
-- Checkout recalculates prices from Firestore and publishes an order event to Pub/Sub.
-- SMTP order confirmation is implemented in the backend.
-- The customer-facing sign-in/OTP flow and frontend-to-API authentication integration are not complete.
-- Payment processing, restaurant/admin portal, delivery partner dispatch, address management and live tracking are not implemented.
-- The Pub/Sub consumer currently runs as a background thread in the Cloud Run web process. This is not a reliable production worker pattern; move it to a dedicated worker or authenticated Pub/Sub push endpoint before production traffic.
-- Runtime SMTP credentials are currently passed as Cloud Run environment variables. Move them to Secret Manager before production.
-- Validate Cloud Run service-account permissions and API Gateway invocation permissions in the target GCP project. Training sandboxes may prevent required IAM bindings.
-- The current setup is a deployable development foundation, not a production-ready food ordering service.
+- **Accounts:** customers create an account or sign in with email and password (Identity Platform). Password reset by email is included.
+- **Menu:** restaurants and dishes load live from Firestore, with search, category, kitchen and sort filters.
+- **Bag:** works for guests and is saved to the customer's account after sign-in.
+- **Checkout:** delivery details are validated and saved for next time; prices are recalculated on the server; delivery is Rs 29 (free above Rs 499); payment is cash on delivery.
+- **Orders:** each order is stored in Firestore, shows live status (placed, confirmed, preparing, on the way, delivered) and sends a confirmation email by SMTP through Pub/Sub.
+
+## Known limitations
+
+- Kitchen and rider steps are simulated by elapsed time; there is no restaurant portal or real dispatch yet.
+- No online payment yet (cash on delivery only), and no email verification step.
+- The Pub/Sub consumer runs as a background thread in the Cloud Run web process. Move it to a dedicated worker before production traffic.
+- SMTP credentials are passed to Cloud Run as environment variables. Move them to Secret Manager before production.
+- Training sandboxes may block some IAM bindings.
 
 ## Change something later
 

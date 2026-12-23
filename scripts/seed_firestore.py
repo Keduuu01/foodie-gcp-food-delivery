@@ -9,7 +9,7 @@ for filename, collection, key in [
     ("restaurants.json", "restaurants", "restaurant_id"),
     ("menu_items.json", "menu_items", "item_id"),
 ]:
-    rows = json.loads((root / filename).read_text())
+    rows = json.loads((root / filename).read_text(encoding="utf-8"))
     batch = db.batch()
     for row in rows:
         batch.set(db.collection(collection).document(row[key]), row)
