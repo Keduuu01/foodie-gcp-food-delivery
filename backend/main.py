@@ -45,6 +45,13 @@ def consume():
         except Exception as exc:
             print(f"Order email failed: {type(exc).__name__}: {exc}")
             message.nack()
-    subscriber.subscribe(subscription, callback=callback)
+    streaming = subscriber.subscribe(subscription, callback=callback)
+    try:
+        # Keep the StreamingPullFuture alive for the lifetime of this worker thread.
+        streaming.result()
+    except Exception as exc:
+        print(f"Pub/Sub subscriber stopped: {type(exc).__name__}: {exc}")
+    finally:
+        subscriber.close()
 
 threading.Thread(target=consume, daemon=True).start()
