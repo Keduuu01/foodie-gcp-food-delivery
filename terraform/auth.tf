@@ -21,3 +21,15 @@ resource "google_apikeys_key" "web" {
     }
   }
 }
+
+# Restrict SMS delivery to India and authorize the production Cloud Run host.
+sms_region_config {
+  allowlist_only {
+    allowed_regions = ["IN"]
+  }
+}
+authorized_domains = [
+  "localhost",
+  "${var.project_id}.firebaseapp.com",
+  "foodie-94786227161.us-central1.run.app",
+]
