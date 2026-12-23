@@ -51,7 +51,7 @@ function App() {
   const pendingCheckout = useRef(false)
   const noticeTimer = useRef<number | undefined>(undefined)
 
-  const auth = useAuth(config?.apiKey ?? '')
+  const auth = useAuth(config?.apiKey ?? '', config?.projectId ?? '')
   const { user, getToken } = auth
 
   const flash = useCallback((message: string) => {
@@ -287,7 +287,8 @@ function App() {
 
       {authMode && <AuthModal mode={authMode} reason={authReason} onMode={setAuthMode} onClose={() => { pendingCheckout.current = false; setAuthMode(null) }}
         onSignIn={async (email, password) => { await auth.signIn(email, password); finishAuth() }}
-        onSignUp={async (name, email, password) => { await auth.signUp(name, email, password); finishAuth() }}
+        onSignUp={async (name, email, password, verificationId, code) => { await auth.signUp(name, email, password, verificationId, code); finishAuth() }}
+        onSendPhoneCode={auth.sendPhoneCode}
         onReset={auth.resetPassword}/>}
 
       {checkoutOpen && user && <CheckoutModal user={user} cart={cart} subtotal={subtotal} fee={fee} getToken={getToken}
