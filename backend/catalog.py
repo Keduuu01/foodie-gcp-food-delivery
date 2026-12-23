@@ -11,6 +11,7 @@ def config():
     # The web API key is meant to be public; it is restricted to the sign-in APIs.
     return jsonify(
         apiKey=os.environ.get("API_KEY", ""),
+        projectId=os.environ["PROJECT_ID"],
         deliveryFeePaise=DELIVERY_FEE_PAISE,
         freeDeliveryAbovePaise=FREE_DELIVERY_ABOVE_PAISE,
     )
