@@ -7,7 +7,20 @@ resource "google_identity_platform_config" "main" {
     phone_number {
       enabled = true
     }
+    phone_number {
+      enabled = true
+    }
   }
+  sms_region_config {
+    allowlist_only {
+      allowed_regions = ["IN"]
+    }
+  }
+  authorized_domains = [
+    "localhost",
+    "${var.project_id}.firebaseapp.com",
+    "foodie-94786227161.us-central1.run.app",
+  ]
 }
 resource "google_apikeys_key" "web" {
   name         = "${local.name}-web-${random_id.suffix.hex}"
@@ -22,14 +35,3 @@ resource "google_apikeys_key" "web" {
   }
 }
 
-# Restrict SMS delivery to India and authorize the production Cloud Run host.
-sms_region_config {
-  allowlist_only {
-    allowed_regions = ["IN"]
-  }
-}
-authorized_domains = [
-  "localhost",
-  "${var.project_id}.firebaseapp.com",
-  "foodie-94786227161.us-central1.run.app",
-]
