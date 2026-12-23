@@ -7,9 +7,6 @@ resource "google_identity_platform_config" "main" {
     phone_number {
       enabled = true
     }
-    phone_number {
-      enabled = true
-    }
   }
   sms_region_config {
     allowlist_only {
