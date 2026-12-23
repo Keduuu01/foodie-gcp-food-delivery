@@ -38,7 +38,7 @@ export type Order = {
   address: Details
 }
 
-export type AppConfig = { apiKey: string; deliveryFeePaise: number; freeDeliveryAbovePaise: number }
+export type AppConfig = { apiKey: string; projectId: string; deliveryFeePaise: number; freeDeliveryAbovePaise: number }
 
 export type PlacedOrder = { order_id: string; total_paise: number; email: string; eta_minutes: number }
 
