@@ -4,6 +4,9 @@ resource "google_identity_platform_config" "main" {
       enabled           = true
       password_required = true
     }
+    phone_number {
+      enabled = true
+    }
   }
 }
 resource "google_apikeys_key" "web" {
