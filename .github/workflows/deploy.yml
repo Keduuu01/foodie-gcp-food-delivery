@@ -57,4 +57,4 @@ jobs:
         run: |
           URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')"
           echo "### Foodie deployed" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Cloud Run URL (IAM protected): $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Cloud Run URL $URL (bootstrap script makes it public)" >> "$GITHUB_STEP_SUMMARY"
